@@ -1,0 +1,1871 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>MOSQUITO HUNTER</title>
+  <style>
+    /* ============================================================
+       RESET & BASE LAYOUT
+       ============================================================ */
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #dceeff;
+      font-family: "Trebuchet MS", "Comic Sans MS", system-ui, -apple-system, sans-serif;
+    }
+
+    #game-wrapper {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      background: linear-gradient(180deg, #cde7ff 0%, #e9f5ff 68%, #f8fbff 100%);
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: crosshair;
+      touch-action: none;
+    }
+
+    /* ============================================================
+       TOP HUD
+       ============================================================ */
+    #hud {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      pointer-events: none;
+      z-index: 10;
+    }
+
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 120px;
+    }
+
+    .hud-group.right {
+      justify-content: flex-end;
+    }
+
+    .hud-pill {
+      background: rgba(255, 255, 255, 0.88);
+      border: 3px solid #2b3a4a;
+      border-radius: 16px;
+      padding: 6px 14px;
+      box-shadow: 0 4px 0 #2b3a4a;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      color: #1f2d3d;
+      font-weight: 900;
+      font-size: 16px;
+      letter-spacing: 0.5px;
+    }
+
+    #score-box {
+      font-size: clamp(20px, 3vw, 28px);
+      padding: 6px 22px;
+      background: #fff7d6;
+      border-color: #2b3a4a;
+      color: #222;
+      flex-direction: column;
+      line-height: 1.05;
+      gap: 2px;
+    }
+
+    #score-label {
+      font-size: 10px;
+      letter-spacing: 1.5px;
+      color: #7c5c00;
+      font-weight: 900;
+    }
+
+    #lives-display {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 20px;
+      line-height: 1;
+    }
+
+    .heart-lost {
+      opacity: 0.22;
+      filter: grayscale(1);
+    }
+
+    #best-box {
+      font-size: 13px;
+      color: #34495e;
+    }
+
+    #pause-btn, #mute-btn {
+      pointer-events: auto;
+      cursor: pointer;
+      background: #ffffff;
+      border: 3px solid #2b3a4a;
+      border-radius: 14px;
+      box-shadow: 0 4px 0 #2b3a4a;
+      width: 44px;
+      height: 44px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      font-weight: 900;
+      color: #2b3a4a;
+      transition: transform 0.08s ease, box-shadow 0.08s ease;
+    }
+
+    #pause-btn:active, #mute-btn:active {
+      transform: translateY(3px);
+      box-shadow: 0 1px 0 #2b3a4a;
+    }
+
+    /* ============================================================
+       OVERLAYS (START / PAUSE / GAME OVER)
+       ============================================================ */
+    .overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(24, 42, 62, 0.42);
+      backdrop-filter: blur(4px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 30;
+      padding: 20px;
+    }
+
+    .overlay.hidden {
+      display: none;
+    }
+
+    .card {
+      background: #ffffff;
+      border: 4px solid #2b3a4a;
+      border-radius: 26px;
+      box-shadow: 0 10px 0 #2b3a4a;
+      max-width: 440px;
+      width: 100%;
+      padding: 28px 26px;
+      text-align: center;
+      animation: popIn 0.22s ease-out;
+    }
+
+    @keyframes popIn {
+      from { transform: scale(0.9); opacity: 0; }
+      to { transform: scale(1); opacity: 1; }
+    }
+
+    .game-title {
+      font-size: clamp(28px, 6vw, 40px);
+      font-weight: 900;
+      color: #e74c3c;
+      text-shadow: 3px 3px 0 #2b3a4a;
+      letter-spacing: 1px;
+      line-height: 1.05;
+      margin-bottom: 6px;
+    }
+
+    .subtitle {
+      font-size: 14px;
+      font-weight: 700;
+      color: #5c6f82;
+      margin-bottom: 18px;
+    }
+
+    .stat-row {
+      display: flex;
+      justify-content: center;
+      gap: 12px;
+      margin-bottom: 18px;
+      flex-wrap: wrap;
+    }
+
+    .stat-chip {
+      background: #f0f6fc;
+      border: 2.5px solid #2b3a4a;
+      border-radius: 14px;
+      padding: 8px 16px;
+      font-weight: 900;
+      color: #2b3a4a;
+      font-size: 14px;
+    }
+
+    .stat-chip span {
+      display: block;
+      font-size: 10px;
+      color: #6b7d8e;
+      letter-spacing: 1px;
+      margin-bottom: 2px;
+    }
+
+    .controls-hint {
+      background: #fff9e6;
+      border: 2px dashed #c9a63a;
+      border-radius: 14px;
+      padding: 10px 14px;
+      font-size: 13px;
+      font-weight: 700;
+      color: #5b4914;
+      margin-bottom: 20px;
+      line-height: 1.45;
+    }
+
+    .btn-primary {
+      display: inline-block;
+      cursor: pointer;
+      background: linear-gradient(180deg, #ff6b57 0%, #e74c3c 100%);
+      color: #ffffff;
+      border: 3.5px solid #2b3a4a;
+      border-radius: 18px;
+      box-shadow: 0 6px 0 #2b3a4a;
+      padding: 13px 34px;
+      font-size: 20px;
+      font-weight: 900;
+      letter-spacing: 1px;
+      transition: transform 0.08s ease, box-shadow 0.08s ease;
+    }
+
+    .btn-primary:hover {
+      filter: brightness(1.05);
+    }
+
+    .btn-primary:active {
+      transform: translateY(4px);
+      box-shadow: 0 2px 0 #2b3a4a;
+    }
+
+    .btn-secondary {
+      display: inline-block;
+      cursor: pointer;
+      background: linear-gradient(180deg, #5cc6ff 0%, #2e9ce6 100%);
+      color: #ffffff;
+      border: 3.5px solid #2b3a4a;
+      border-radius: 18px;
+      box-shadow: 0 6px 0 #2b3a4a;
+      padding: 11px 26px;
+      font-size: 16px;
+      font-weight: 900;
+      letter-spacing: 0.8px;
+      margin-left: 8px;
+      transition: transform 0.08s ease, box-shadow 0.08s ease;
+    }
+
+    .btn-secondary:active {
+      transform: translateY(4px);
+      box-shadow: 0 2px 0 #2b3a4a;
+    }
+
+    /* ============================================================
+       MOBILE TOUCH CONTROLS
+       ============================================================ */
+    #touch-controls {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 16px;
+      padding: 0 18px;
+      display: none;
+      justify-content: space-between;
+      align-items: flex-end;
+      pointer-events: none;
+      z-index: 20;
+    }
+
+    .touch-cluster {
+      display: flex;
+      gap: 12px;
+      pointer-events: auto;
+    }
+
+    .touch-btn {
+      width: 68px;
+      height: 68px;
+      border-radius: 50%;
+      border: 3.5px solid #2b3a4a;
+      background: rgba(255, 255, 255, 0.78);
+      box-shadow: 0 5px 0 rgba(43, 58, 74, 0.85);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 26px;
+      font-weight: 900;
+      color: #2b3a4a;
+      touch-action: none;
+    }
+
+    .touch-btn.pressed {
+      transform: translateY(4px);
+      box-shadow: 0 1px 0 rgba(43, 58, 74, 0.85);
+      background: rgba(255, 240, 179, 0.92);
+    }
+
+    #btn-fire {
+      width: 82px;
+      height: 82px;
+      background: rgba(255, 107, 87, 0.88);
+      color: #ffffff;
+      font-size: 16px;
+      letter-spacing: 0.8px;
+    }
+
+    #btn-fire.pressed {
+      background: #e74c3c;
+    }
+
+    /* Show touch controls on coarse pointers or small screens */
+    @media (hover: none) and (pointer: coarse), (max-width: 820px) {
+      #touch-controls.active {
+        display: flex;
+      }
+      .hud-pill {
+        padding: 5px 10px;
+        font-size: 14px;
+      }
+      .hud-group {
+        min-width: auto;
+        gap: 6px;
+      }
+      #best-box {
+        display: none;
+      }
+    }
+
+    @media (max-height: 500px) {
+      #hud {
+        padding: 8px 12px;
+      }
+      .touch-btn {
+        width: 58px;
+        height: 58px;
+        font-size: 22px;
+      }
+      #btn-fire {
+        width: 70px;
+        height: 70px;
+        font-size: 14px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-wrapper">
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- HUD -->
+    <div id="hud">
+      <div class="hud-group">
+        <div class="hud-pill" title="Remaining Lives">
+          <div id="lives-display" aria-label="Lives">
+            <span>❤️</span><span>❤️</span><span>❤️</span>
+          </div>
+        </div>
+        <div class="hud-pill" id="best-box" title="High Score">
+          <span>🏆 BEST: <strong id="hud-best">0</strong></span>
+        </div>
+      </div>
+
+      <div class="hud-pill" id="score-box">
+        <span id="score-label">SCORE</span>
+        <span id="hud-score">0</span>
+      </div>
+
+      <div class="hud-group right">
+        <button id="mute-btn" title="Toggle Sound" aria-label="Toggle Sound">🔊</button>
+        <button id="pause-btn" title="Pause / Resume" aria-label="Pause Game">⏸</button>
+      </div>
+    </div>
+
+    <!-- START OVERLAY -->
+    <div id="start-overlay" class="overlay">
+      <div class="card">
+        <div class="game-title">MOSQUITO<br />HUNTER</div>
+        <div class="subtitle">Fast, funny &amp; slightly chaotic buzzing action!</div>
+        <div class="stat-row">
+          <div class="stat-chip"><span>HIGH SCORE</span>🏆 <strong id="start-best">0</strong></div>
+          <div class="stat-chip"><span>LIVES</span>❤️❤️❤️</div>
+        </div>
+        <div class="controls-hint">
+          <strong>Desktop:</strong> ← → or A / D to move &bull; SPACE or Hold Mouse to shoot<br />
+          <strong>Mobile:</strong> Use LEFT, RIGHT &amp; FIRE buttons<br />
+          Dodge falling bombs from the rare Bomb Mosquito!
+        </div>
+        <button id="play-btn" class="btn-primary">▶ PLAY</button>
+      </div>
+    </div>
+
+    <!-- PAUSE OVERLAY -->
+    <div id="pause-overlay" class="overlay hidden">
+      <div class="card">
+        <div class="game-title" style="color:#2e9ce6;">PAUSED</div>
+        <div class="subtitle">Take a breath — those mosquitoes aren't going anywhere.</div>
+        <div class="stat-row">
+          <div class="stat-chip"><span>SCORE</span><strong id="pause-score">0</strong></div>
+          <div class="stat-chip"><span>BEST</span><strong id="pause-best">0</strong></div>
+        </div>
+        <button id="resume-btn" class="btn-primary">▶ RESUME</button>
+        <button id="pause-restart-btn" class="btn-secondary">↻ RESTART</button>
+      </div>
+    </div>
+
+    <!-- GAME OVER OVERLAY -->
+    <div id="gameover-overlay" class="overlay hidden">
+      <div class="card">
+        <div class="game-title">GAME OVER</div>
+        <img id="gameover-image" src="gameover.png" alt="Game over" style="display:block;max-width:180px;max-height:150px;object-fit:contain;margin:12px auto;">
+        <div class="subtitle" id="gameover-msg">You got bombed by a mosquito!</div>
+        <div class="stat-row">
+          <div class="stat-chip"><span>FINAL SCORE</span><strong id="final-score">0</strong></div>
+          <div class="stat-chip"><span>HIGH SCORE</span>🏆 <strong id="final-best">0</strong></div>
+        </div>
+        <button id="restart-btn" class="btn-primary">↻ RESTART</button>
+      </div>
+    </div>
+
+    <!-- MOBILE TOUCH CONTROLS -->
+    <div id="touch-controls">
+      <div class="touch-cluster">
+        <button id="btn-left" class="touch-btn" aria-label="Move Left">◀</button>
+        <button id="btn-right" class="touch-btn" aria-label="Move Right">▶</button>
+      </div>
+      <div class="touch-cluster">
+        <button id="btn-fire" class="touch-btn" aria-label="Fire">FIRE</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      "use strict";
+
+      /* ============================================================
+         1. DOM REFERENCES & CANVAS SETUP
+         ============================================================ */
+      const canvas = document.getElementById("gameCanvas");
+      const ctx = canvas.getContext("2d");
+
+      const hudScoreEl = document.getElementById("hud-score");
+      const hudBestEl = document.getElementById("hud-best");
+      const livesDisplayEl = document.getElementById("lives-display");
+      const pauseBtn = document.getElementById("pause-btn");
+      const muteBtn = document.getElementById("mute-btn");
+
+      const startOverlay = document.getElementById("start-overlay");
+      const pauseOverlay = document.getElementById("pause-overlay");
+      const gameoverOverlay = document.getElementById("gameover-overlay");
+
+      const startBestEl = document.getElementById("start-best");
+      const pauseScoreEl = document.getElementById("pause-score");
+      const pauseBestEl = document.getElementById("pause-best");
+      const finalScoreEl = document.getElementById("final-score");
+      const finalBestEl = document.getElementById("final-best");
+      const gameoverMsgEl = document.getElementById("gameover-msg");
+
+      const playBtn = document.getElementById("play-btn");
+      const resumeBtn = document.getElementById("resume-btn");
+      const pauseRestartBtn = document.getElementById("pause-restart-btn");
+      const restartBtn = document.getElementById("restart-btn");
+
+      const touchControls = document.getElementById("touch-controls");
+      const btnLeft = document.getElementById("btn-left");
+      const btnRight = document.getElementById("btn-right");
+      const btnFire = document.getElementById("btn-fire");
+
+      let viewW = window.innerWidth;
+      let viewH = window.innerHeight;
+      let dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+      function getGroundY() {
+        return viewH - Math.max(52, viewH * 0.11);
+      }
+
+      function resizeCanvas() {
+        viewW = window.innerWidth;
+        viewH = window.innerHeight;
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = Math.floor(viewW * dpr);
+        canvas.height = Math.floor(viewH * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        if (player) {
+          player.y = getGroundY();
+          player.x = Math.max(player.w / 2, Math.min(viewW - player.w / 2, player.x));
+        }
+      }
+      window.addEventListener("resize", resizeCanvas);
+
+      /* ============================================================
+         2. ASSET LOADER (EXACT PATHS + GRACEFUL FALLBACKS)
+         ============================================================ */
+      const ASSET_PATHS = {
+        images: {
+          player: "player.png",
+          mosquito: "mosquito.png",
+          bomb: "bomb.png",
+          bullet: "bullet.png"
+        },
+        sounds: {
+          mosquito1: "mosquito1.mp3",
+          mosquito2: "mosquito2.mp3",
+          shoot: "shoot.mp3",
+          hit: "hit.mp3",
+          explosion2: "explosion2.mp3",
+          bomb_drop: "bomb_drop.mp3",
+          bomb_warning: "bomb_warning.mp3",
+          explosion: "explosion.mp3"
+        }
+      };
+
+      const gameOverMusic = new Audio("gameover.mp3");
+      gameOverMusic.loop = true;
+      gameOverMusic.volume = 0.55;
+
+      const images = {};
+      const imageReady = {};
+
+      Object.entries(ASSET_PATHS.images).forEach(([key, src]) => {
+        const img = new Image();
+        imageReady[key] = false;
+        img.onload = () => {
+          imageReady[key] = img.naturalWidth > 0;
+        };
+        img.onerror = () => {
+          imageReady[key] = false;
+        };
+        img.src = src;
+        images[key] = img;
+      });
+
+      /* ============================================================
+         3. AUDIO ENGINE (MP3 FILES + WEB AUDIO API FALLBACK)
+         ============================================================ */
+      const AudioEngine = {
+        ctx: null,
+        muted: false,
+        buffers: {},
+        activeBuzz: null,       // { source/audio, type: 'buffer'|'synth', stopFn }
+        activeBombWarning: null,
+        buzzCooldown: 1.4,
+
+        unlock() {
+          if (!this.ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (AudioCtx) {
+              this.ctx = new AudioCtx();
+              this.preloadSounds();
+            }
+          }
+          if (this.ctx && this.ctx.state === "suspended") {
+            this.ctx.resume().catch(() => {});
+          }
+        },
+
+        async preloadSounds() {
+          if (!this.ctx) return;
+          for (const [key, url] of Object.entries(ASSET_PATHS.sounds)) {
+            try {
+              const res = await fetch(url);
+              if (!res.ok) continue;
+              const arr = await res.arrayBuffer();
+              const decoded = await this.ctx.decodeAudioData(arr);
+              this.buffers[key] = decoded;
+            } catch (_) {
+              // Missing or blocked local file -> gracefully use synth fallback
+            }
+          }
+        },
+
+        toggleMute() {
+          this.muted = !this.muted;
+          if (this.muted) {
+            gameOverMusic.pause();
+            this.stopBuzz();
+            this.stopBombWarning();
+          }
+          return this.muted;
+        },
+
+        stopBuzz() {
+          if (!this.activeBuzz) return;
+          try {
+            this.activeBuzz.stop();
+          } catch (_) {}
+          this.activeBuzz = null;
+        },
+
+        stopBombWarning() {
+          if (!this.activeBombWarning) return;
+          try {
+            this.activeBombWarning.stop();
+          } catch (_) {}
+          this.activeBombWarning = null;
+        },
+
+        playBuffer(key, volume = 0.5, loop = false) {
+          if (!this.ctx || !this.buffers[key] || this.muted) return null;
+          const src = this.ctx.createBufferSource();
+          src.buffer = this.buffers[key];
+          src.loop = loop;
+          const gain = this.ctx.createGain();
+          gain.gain.value = volume;
+          src.connect(gain);
+          gain.connect(this.ctx.destination);
+          src.start();
+          return {
+            stop: () => {
+              const now = this.ctx.currentTime;
+              gain.gain.cancelScheduledValues(now);
+              gain.gain.setValueAtTime(gain.gain.value, now);
+              gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+              src.stop(now + 0.09);
+            },
+            source: src
+          };
+        },
+
+        /* --- Mosquito Buzz (1: normal, 2: higher pitch) --- */
+        playBuzz(variant = 1) {
+          if (this.muted || !this.ctx || this.activeBuzz) return;
+          const key = variant === 2 ? "mosquito2" : "mosquito1";
+
+          if (this.buffers[key]) {
+            const handle = this.playBuffer(key, 0.28, false);
+            if (handle) {
+              this.activeBuzz = handle;
+              handle.source.onended = () => {
+                if (this.activeBuzz === handle) this.activeBuzz = null;
+              };
+            }
+            return;
+          }
+
+          // Synth fallback: funny buzzing sawtooth/triangle with rapid AM wobble
+          const now = this.ctx.currentTime;
+          const duration = 0.55 + Math.random() * 0.45;
+          const baseFreq = variant === 2 ? 495 + Math.random() * 45 : 340 + Math.random() * 30;
+
+          const osc = this.ctx.createOscillator();
+          osc.type = variant === 2 ? "triangle" : "sawtooth";
+          osc.frequency.setValueAtTime(baseFreq, now);
+          osc.frequency.linearRampToValueAtTime(baseFreq + (Math.random() * 40 - 20), now + duration * 0.5);
+          osc.frequency.linearRampToValueAtTime(baseFreq - 12, now + duration);
+
+          const lfo = this.ctx.createOscillator();
+          lfo.type = "sine";
+          lfo.frequency.value = variant === 2 ? 32 : 24;
+          const lfoGain = this.ctx.createGain();
+          lfoGain.gain.value = 0.04;
+
+          const filter = this.ctx.createBiquadFilter();
+          filter.type = "bandpass";
+          filter.frequency.value = variant === 2 ? 1200 : 880;
+          filter.Q.value = 2.2;
+
+          const gain = this.ctx.createGain();
+          gain.gain.setValueAtTime(0.001, now);
+          gain.gain.linearRampToValueAtTime(0.075, now + 0.06);
+          gain.gain.setValueAtTime(0.065, now + duration - 0.1);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+          lfo.connect(lfoGain);
+          lfoGain.connect(gain.gain);
+          osc.connect(filter);
+          filter.connect(gain);
+          gain.connect(this.ctx.destination);
+
+          osc.start(now);
+          lfo.start(now);
+          osc.stop(now + duration + 0.02);
+          lfo.stop(now + duration + 0.02);
+
+          const handle = {
+            stop: () => {
+              const t = this.ctx.currentTime;
+              try {
+                gain.gain.cancelScheduledValues(t);
+                gain.gain.setValueAtTime(Math.max(0.001, gain.gain.value), t);
+                gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.06);
+                osc.stop(t + 0.07);
+                lfo.stop(t + 0.07);
+              } catch (_) {}
+            }
+          };
+          this.activeBuzz = handle;
+          osc.onended = () => {
+            if (this.activeBuzz === handle) this.activeBuzz = null;
+          };
+        },
+
+        /* --- AK-47 Shoot Sound --- */
+        playShoot() {
+          if (this.muted || !this.ctx) return;
+          if (this.buffers.shoot) {
+            this.playBuffer("shoot", 0.36, false);
+            return;
+          }
+          const now = this.ctx.currentTime;
+
+          // Punchy noise crack
+          const bufferSize = Math.floor(this.ctx.sampleRate * 0.09);
+          const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+          const data = buffer.getChannelData(0);
+          for (let i = 0; i < bufferSize; i++) {
+            data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.28));
+          }
+          const noise = this.ctx.createBufferSource();
+          noise.buffer = buffer;
+
+          const filter = this.ctx.createBiquadFilter();
+          filter.type = "bandpass";
+          filter.frequency.setValueAtTime(1400, now);
+          filter.frequency.exponentialRampToValueAtTime(380, now + 0.08);
+          filter.Q.value = 0.9;
+
+          const nGain = this.ctx.createGain();
+          nGain.gain.setValueAtTime(0.32, now);
+          nGain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+
+          noise.connect(filter);
+          filter.connect(nGain);
+          nGain.connect(this.ctx.destination);
+          noise.start(now);
+
+          // Low mechanical thump
+          const thump = this.ctx.createOscillator();
+          thump.type = "triangle";
+          thump.frequency.setValueAtTime(165, now);
+          thump.frequency.exponentialRampToValueAtTime(48, now + 0.075);
+
+          const tGain = this.ctx.createGain();
+          tGain.gain.setValueAtTime(0.28, now);
+          tGain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+
+          thump.connect(tGain);
+          tGain.connect(this.ctx.destination);
+          thump.start(now);
+          thump.stop(now + 0.085);
+        },
+
+        /* --- Funny Mosquito Hit / Splat / Pop Sound --- */
+        playHit() {
+          if (this.muted || !this.ctx) return;
+          if (this.buffers.hit) {
+            this.playBuffer("hit", 0.5, false);
+            return;
+          }
+          const now = this.ctx.currentTime;
+
+          // Bouncy cartoon pop
+          const osc = this.ctx.createOscillator();
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(520, now);
+          osc.frequency.exponentialRampToValueAtTime(180, now + 0.06);
+          osc.frequency.exponentialRampToValueAtTime(760, now + 0.11);
+
+          const gain = this.ctx.createGain();
+          gain.gain.setValueAtTime(0.26, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.15);
+
+          // Quick splat noise
+          const bufLen = Math.floor(this.ctx.sampleRate * 0.06);
+          const buf = this.ctx.createBuffer(1, bufLen, this.ctx.sampleRate);
+          const d = buf.getChannelData(0);
+          for (let i = 0; i < bufLen; i++) {
+            d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufLen * 0.35));
+          }
+          const splat = this.ctx.createBufferSource();
+          splat.buffer = buf;
+          const sFilter = this.ctx.createBiquadFilter();
+          sFilter.type = "lowpass";
+          sFilter.frequency.value = 1800;
+          const sGain = this.ctx.createGain();
+          sGain.gain.setValueAtTime(0.18, now);
+          sGain.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+          splat.connect(sFilter);
+          sFilter.connect(sGain);
+          sGain.connect(this.ctx.destination);
+          splat.start(now);
+        },
+
+        /* --- Bomb Drop Sound --- */
+        playBombDrop() {
+          if (this.muted || !this.ctx) return;
+          if (this.buffers.bomb_drop) {
+            this.playBuffer("bomb_drop", 0.45, false);
+            return;
+          }
+          const now = this.ctx.currentTime;
+          const osc = this.ctx.createOscillator();
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(720, now);
+          osc.frequency.exponentialRampToValueAtTime(420, now + 0.18);
+          const gain = this.ctx.createGain();
+          gain.gain.setValueAtTime(0.16, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.21);
+        },
+
+        /* --- Bomb Warning / Falling Whistle --- */
+        playBombWarning() {
+          if (this.muted || !this.ctx) return;
+          this.stopBombWarning();
+          if (this.buffers.bomb_warning) {
+            const h = this.playBuffer("bomb_warning", 0.35, false);
+            if (h) {
+              this.activeBombWarning = h;
+              h.source.onended = () => {
+                if (this.activeBombWarning === h) this.activeBombWarning = null;
+              };
+            }
+            return;
+          }
+          const now = this.ctx.currentTime;
+          const osc = this.ctx.createOscillator();
+          osc.type = "triangle";
+          osc.frequency.setValueAtTime(980, now);
+          osc.frequency.exponentialRampToValueAtTime(220, now + 0.72);
+          const gain = this.ctx.createGain();
+          gain.gain.setValueAtTime(0.001, now);
+          gain.gain.linearRampToValueAtTime(0.11, now + 0.05);
+          gain.gain.setValueAtTime(0.09, now + 0.58);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.74);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.76);
+
+          const h = {
+            stop: () => {
+              const t = this.ctx.currentTime;
+              try {
+                gain.gain.cancelScheduledValues(t);
+                gain.gain.setValueAtTime(0.001, t);
+                osc.stop(t + 0.04);
+              } catch (_) {}
+            }
+          };
+          this.activeBombWarning = h;
+          osc.onended = () => {
+            if (this.activeBombWarning === h) this.activeBombWarning = null;
+          };
+        },
+
+        /* --- Alternating Bomb Explosion Sounds --- */
+        explosionSoundToggle: false,
+        playExplosion() {
+          if (this.muted || !this.ctx) return;
+          this.stopBombWarning();
+          this.explosionSoundToggle = !this.explosionSoundToggle;
+          const preferredKey = this.explosionSoundToggle ? "explosion" : "explosion2";
+          const fallbackKey = preferredKey === "explosion" ? "explosion2" : "explosion";
+          const soundKey = this.buffers[preferredKey] ? preferredKey : fallbackKey;
+          if (this.buffers[soundKey]) {
+            this.playBuffer(soundKey, 0.58, false);
+            return;
+          }
+          const now = this.ctx.currentTime;
+          const len = Math.floor(this.ctx.sampleRate * 0.45);
+          const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+          const data = buf.getChannelData(0);
+          for (let i = 0; i < len; i++) {
+            data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (len * 0.3));
+          }
+          const src = this.ctx.createBufferSource();
+          src.buffer = buf;
+
+          const lp = this.ctx.createBiquadFilter();
+          lp.type = "lowpass";
+          lp.frequency.setValueAtTime(620, now);
+          lp.frequency.exponentialRampToValueAtTime(95, now + 0.42);
+
+          const gain = this.ctx.createGain();
+          gain.gain.setValueAtTime(0.42, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
+
+          src.connect(lp);
+          lp.connect(gain);
+          gain.connect(this.ctx.destination);
+          src.start(now);
+
+          const sub = this.ctx.createOscillator();
+          sub.type = "sine";
+          sub.frequency.setValueAtTime(115, now);
+          sub.frequency.exponentialRampToValueAtTime(28, now + 0.36);
+          const sGain = this.ctx.createGain();
+          sGain.gain.setValueAtTime(0.38, now);
+          sGain.gain.exponentialRampToValueAtTime(0.001, now + 0.38);
+          sub.connect(sGain);
+          sGain.connect(this.ctx.destination);
+          sub.start(now);
+          sub.stop(now + 0.4);
+        }
+      };
+
+      /* ============================================================
+         4. GAME STATE & PERSISTENCE
+         ============================================================ */
+      const HIGH_SCORE_KEY = "mosquito_hunter_high_score_v1";
+      let highScore = 0;
+      try {
+        highScore = parseInt(localStorage.getItem(HIGH_SCORE_KEY) || "0", 10) || 0;
+      } catch (_) {
+        highScore = 0;
+      }
+
+      let gameState = "start"; // "start" | "playing" | "paused" | "gameover"
+      let score = 0;
+      let lives = 3;
+      let screenShake = 0;
+      let spawnTimer = 0.6;
+      let bombMosquitoCooldown = 4.5; // Bomb mosquitoes appear more often
+      let elapsedTime = 0;
+
+      const keys = { left: false, right: false, fire: false };
+      let mouseFiring = false;
+
+      let player = null;
+      let bullets = [];
+      let mosquitoes = [];
+      let bombs = [];
+      let particles = [];
+      let floatingTexts = [];
+      let explosions = [];
+
+      function createPlayer() {
+        return {
+          x: viewW / 2,
+          y: getGroundY(),
+          w: 76,
+          h: 92,
+          speed: 440,
+          fireCooldown: 0,
+          fireRate: 0.14,      // Snappy AK-47 arcade cadence
+          muzzleFlash: 0,
+          recoil: 0,
+          invuln: 0,
+          facing: 1
+        };
+      }
+
+      function updateHUD() {
+        hudScoreEl.textContent = score;
+        if (score > highScore) {
+          highScore = score;
+          try {
+            localStorage.setItem(HIGH_SCORE_KEY, String(highScore));
+          } catch (_) {}
+        }
+        hudBestEl.textContent = highScore;
+        startBestEl.textContent = highScore;
+        pauseBestEl.textContent = highScore;
+        finalBestEl.textContent = highScore;
+
+        // Update 3 hearts display
+        const hearts = [];
+        for (let i = 0; i < 3; i++) {
+          const cls = i < lives ? "" : "heart-lost";
+          hearts.push(`<span class="${cls}">❤️</span>`);
+        }
+        livesDisplayEl.innerHTML = hearts.join("");
+      }
+
+      function resetGame() {
+        score = 0;
+        lives = 3;
+        screenShake = 0;
+        spawnTimer = 0.45;
+        bombMosquitoCooldown = 3.2 + Math.random() * 2.2;
+        bullets = [];
+        mosquitoes = [];
+        bombs = [];
+        particles = [];
+        floatingTexts = [];
+        explosions = [];
+        player = createPlayer();
+        AudioEngine.stopBuzz();
+        AudioEngine.stopBombWarning();
+        AudioEngine.buzzCooldown = 0.8;
+        updateHUD();
+      }
+
+      function startGame() {
+        gameOverMusic.pause();
+        gameOverMusic.currentTime = 0;
+        AudioEngine.unlock();
+        resetGame();
+        gameState = "playing";
+        startOverlay.classList.add("hidden");
+        pauseOverlay.classList.add("hidden");
+        gameoverOverlay.classList.add("hidden");
+        pauseBtn.textContent = "⏸";
+        touchControls.classList.add("active");
+        // Spawn one immediate mosquito so action begins right away
+        spawnMosquito(false);
+      }
+
+      function togglePause() {
+        if (gameState === "playing") {
+          gameState = "paused";
+          AudioEngine.stopBuzz();
+          AudioEngine.stopBombWarning();
+          pauseScoreEl.textContent = score;
+          pauseOverlay.classList.remove("hidden");
+          pauseBtn.textContent = "▶";
+        } else if (gameState === "paused") {
+          gameState = "playing";
+          pauseOverlay.classList.add("hidden");
+          pauseBtn.textContent = "⏸";
+          lastTimestamp = performance.now();
+        }
+      }
+
+      function triggerGameOver() {
+        gameState = "gameover";
+        AudioEngine.stopBuzz();
+        AudioEngine.stopBombWarning();
+        gameOverMusic.currentTime = 0;
+        if (!AudioEngine.muted) gameOverMusic.play().catch(() => {});
+
+        AudioEngine.stopBombWarning();
+        touchControls.classList.remove("active");
+        finalScoreEl.textContent = score;
+        if (score >= highScore && score > 0) {
+          gameoverMsgEl.textContent = "NEW HIGH SCORE! Great shooting, hunter!";
+        } else {
+          gameoverMsgEl.textContent = "Ouch! Those sneaky bomb mosquitoes got you!";
+        }
+        gameoverOverlay.classList.remove("hidden");
+        updateHUD();
+      }
+
+      /* ============================================================
+         5. SPAWNING & ENTITY LOGIC
+         ============================================================ */
+      function spawnMosquito(forceBomb = false) {
+        const isBomb = forceBomb;
+        const fromLeft = Math.random() < 0.5;
+        const dir = fromLeft ? 1 : -1;
+
+        // Progressive speed scaling (already fast from the start!)
+        const difficultyFactor = Math.min(2.15, 1.12 + score / 380);
+        const baseSpeed = isBomb
+          ? (225 + Math.random() * 55) * difficultyFactor
+          : (270 + Math.random() * 130) * difficultyFactor;
+
+        const minH = Math.max(82, viewH * 0.12);
+        const maxH = viewH * 0.62;
+        const startY = minH + Math.random() * Math.max(40, maxH - minH);
+
+        const size = 58 + Math.random() * 12;
+
+        // Maintain horizontal separation so mosquitoes don't stack
+        const startX = fromLeft ? -size - 20 : viewW + size + 20;
+
+        mosquitoes.push({
+          x: startX,
+          y: startY,
+          baseY: startY,
+          w: size,
+          h: size * 0.78,
+          dir,
+          speed: baseSpeed,
+          isBomb,
+          wobbleAmp: isBomb ? 14 + Math.random() * 12 : 16 + Math.random() * 24,
+          wobbleFreq: 3.0 + Math.random() * 3.2,
+          wobblePhase: Math.random() * Math.PI * 2,
+          driftVel: (Math.random() - 0.5) * 28,
+          wingPhase: Math.random() * Math.PI * 2,
+          buzzVariant: Math.random() < 0.5 ? 1 : 2,
+          droppedBomb: false,
+          dropTriggerX: viewW * (0.2 + Math.random() * 0.6)
+        });
+      }
+
+      function spawnBullet() {
+        const muzzleX = player.x + 12 * player.facing;
+        const muzzleY = player.y - player.h * 0.78;
+        bullets.push({
+          x: muzzleX,
+          y: muzzleY,
+          w: 8,
+          h: 22,
+          speed: 980
+        });
+        player.muzzleFlash = 0.065;
+        player.recoil = 7;
+        AudioEngine.playShoot();
+      }
+
+      function dropBombFrom(m) {
+        const bombY = m.y + m.h * 0.35;
+        const groundY = getGroundY();
+        const fallDistance = Math.max(80, groundY - bombY);
+        // Estimate fall time, then lead the player's movement so bombs aim at
+        // the lane the player is moving into (not merely their old position).
+        const fallTime = Math.sqrt((2 * fallDistance) / 540);
+        const moveDir = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
+        const predictedX = player.x + moveDir * player.speed * fallTime * 0.72;
+        // A little deliberate spread keeps the attack challenging but dodgeable.
+        const targetX = Math.max(30, Math.min(viewW - 30,
+          predictedX + (Math.random() - 0.5) * 76));
+        const horizontalSpeed = Math.max(-300, Math.min(300,
+          (targetX - m.x) / Math.max(0.35, fallTime)));
+
+        bombs.push({
+          x: m.x,
+          y: bombY,
+          vx: horizontalSpeed,
+          vy: 60,
+          gravity: 540,
+          radius: 17,
+          rotation: 0
+        });
+        AudioEngine.playBombDrop();
+        // Slight delay so bomb_drop and bomb_warning don't muddy each other
+        setTimeout(() => {
+          if (gameState === "playing" && bombs.length > 0) {
+            AudioEngine.playBombWarning();
+          }
+        }, 140);
+      }
+
+      function spawnKillEffect(x, y, isBomb) {
+        // Splat particles
+        const colors = isBomb
+          ? ["#ff6b57", "#ffd166", "#2b3a4a", "#ffffff"]
+          : ["#ff6b57", "#2b3a4a", "#a3e635", "#ffd166", "#ffffff"];
+        for (let i = 0; i < 14; i++) {
+          const angle = Math.random() * Math.PI * 2;
+          const spd = 80 + Math.random() * 210;
+          particles.push({
+            x,
+            y,
+            vx: Math.cos(angle) * spd,
+            vy: Math.sin(angle) * spd - 40,
+            size: 4 + Math.random() * 5,
+            color: colors[i % colors.length],
+            life: 0.38 + Math.random() * 0.25,
+            maxLife: 0.63
+          });
+        }
+
+        // Expanding pop ring
+        explosions.push({
+          x,
+          y,
+          radius: 10,
+          maxRadius: isBomb ? 58 : 42,
+          life: 0.24,
+          maxLife: 0.24,
+          color: isBomb ? "#ff6b57" : "#ffd166",
+          isRingOnly: true
+        });
+
+        // Floating "+10" score pop
+        floatingTexts.push({
+          x,
+          y: y - 10,
+          text: "+10",
+          life: 0.72,
+          maxLife: 0.72
+        });
+      }
+
+      function spawnExplosionEffect(x, y) {
+        explosions.push({
+          x,
+          y,
+          radius: 14,
+          maxRadius: 72,
+          life: 0.42,
+          maxLife: 0.42,
+          color: "#ff6b57",
+          isRingOnly: false
+        });
+        for (let i = 0; i < 18; i++) {
+          const angle = Math.random() * Math.PI * 2;
+          const spd = 70 + Math.random() * 240;
+          particles.push({
+            x,
+            y,
+            vx: Math.cos(angle) * spd,
+            vy: Math.sin(angle) * spd - 90,
+            size: 5 + Math.random() * 6,
+            color: i % 3 === 0 ? "#ffe066" : i % 3 === 1 ? "#ff6b57" : "#495057",
+            life: 0.45 + Math.random() * 0.25,
+            maxLife: 0.7
+          });
+        }
+        screenShake = Math.max(screenShake, 9);
+      }
+
+      /* ============================================================
+         6. UPDATE LOOP
+         ============================================================ */
+      function update(dt) {
+        elapsedTime += dt;
+
+        if (screenShake > 0) {
+          screenShake = Math.max(0, screenShake - dt * 28);
+        }
+
+        // Player movement
+        let moveDir = 0;
+        if (keys.left) moveDir -= 1;
+        if (keys.right) moveDir += 1;
+
+        player.x += moveDir * player.speed * dt;
+        const halfW = player.w * 0.48;
+        player.x = Math.max(halfW, Math.min(viewW - halfW, player.x));
+        if (moveDir !== 0) player.facing = moveDir;
+
+        if (player.muzzleFlash > 0) player.muzzleFlash = Math.max(0, player.muzzleFlash - dt);
+        if (player.recoil > 0) player.recoil = Math.max(0, player.recoil - dt * 45);
+        if (player.invuln > 0) player.invuln = Math.max(0, player.invuln - dt);
+
+        // Shooting
+        player.fireCooldown = Math.max(0, player.fireCooldown - dt);
+        if ((keys.fire || mouseFiring) && player.fireCooldown <= 0) {
+          spawnBullet();
+          player.fireCooldown = player.fireRate;
+        }
+
+        // Low-population mosquito spawner (usually 1-3 on screen)
+        const maxMosquitoes = score >= 80 ? 7 : 6;
+        spawnTimer -= dt;
+        bombMosquitoCooldown -= dt;
+
+        if (spawnTimer <= 0 && mosquitoes.length < maxMosquitoes) {
+          const canSpawnBomb =
+            bombMosquitoCooldown <= 0 &&
+            Math.random() < 0.72;
+
+          spawnMosquito(canSpawnBomb);
+          if (canSpawnBomb) {
+            bombMosquitoCooldown = 3.5 + Math.random() * 2.5;
+          }
+          // Maintain generous empty space between spawns
+          spawnTimer = Math.max(0.34, 0.82 - score / 700) + Math.random() * 0.38;
+        }
+
+        // Update bullets
+        for (let i = bullets.length - 1; i >= 0; i--) {
+          const b = bullets[i];
+          b.y -= b.speed * dt;
+          if (b.y + b.h < -20) {
+            bullets.splice(i, 1);
+          }
+        }
+
+        // Update mosquitoes
+        for (let i = mosquitoes.length - 1; i >= 0; i--) {
+          const m = mosquitoes[i];
+          m.x += m.dir * m.speed * dt;
+          m.wingPhase += dt * 44;
+          m.wobblePhase += dt * m.wobbleFreq;
+
+          // Smooth unpredictable vertical drift
+          m.baseY += m.driftVel * dt;
+          const minY = Math.max(82, viewH * 0.12);
+          const maxY = viewH * 0.62;
+          if (m.baseY < minY || m.baseY > maxY) {
+            m.driftVel *= -1;
+            m.baseY = Math.max(minY, Math.min(maxY, m.baseY));
+          }
+          m.y = m.baseY + Math.sin(m.wobblePhase) * m.wobbleAmp;
+
+          // Bomb mosquito drop check
+          if (m.isBomb && !m.droppedBomb) {
+            const passedDrop =
+              (m.dir === 1 && m.x >= m.dropTriggerX) ||
+              (m.dir === -1 && m.x <= m.dropTriggerX);
+            if (passedDrop) {
+              m.droppedBomb = true;
+              dropBombFrom(m);
+            }
+          }
+
+          // Offscreen removal
+          if ((m.dir === 1 && m.x - m.w > viewW + 40) || (m.dir === -1 && m.x + m.w < -40)) {
+            mosquitoes.splice(i, 1);
+            if (mosquitoes.length === 0) {
+              AudioEngine.stopBuzz();
+            }
+          }
+        }
+
+        // Occasional non-overlapping buzzing sound
+        if (mosquitoes.length > 0) {
+          AudioEngine.buzzCooldown -= dt;
+          if (AudioEngine.buzzCooldown <= 0 && !AudioEngine.activeBuzz) {
+            const randomM = mosquitoes[Math.floor(Math.random() * mosquitoes.length)];
+            AudioEngine.playBuzz(randomM.buzzVariant);
+            AudioEngine.buzzCooldown = 1.6 + Math.random() * 2.1;
+          }
+        } else {
+          AudioEngine.stopBuzz();
+          AudioEngine.buzzCooldown = 0.6;
+        }
+
+        // Bullet vs Mosquito collision detection
+        for (let bi = bullets.length - 1; bi >= 0; bi--) {
+          const b = bullets[bi];
+          let hit = false;
+          for (let mi = mosquitoes.length - 1; mi >= 0; mi--) {
+            const m = mosquitoes[mi];
+            const dx = Math.abs(b.x - m.x);
+            const dy = Math.abs(b.y - m.y);
+            if (dx < m.w * 0.48 + b.w * 0.5 && dy < m.h * 0.5 + b.h * 0.4) {
+              // Killed!
+              score += 10;
+              updateHUD();
+              spawnKillEffect(m.x, m.y, m.isBomb);
+              AudioEngine.stopBuzz();
+              AudioEngine.playHit();
+              mosquitoes.splice(mi, 1);
+              hit = true;
+              break;
+            }
+          }
+          if (hit) bullets.splice(bi, 1);
+        }
+
+        // Update bombs
+        const groundY = getGroundY();
+        for (let i = bombs.length - 1; i >= 0; i--) {
+          const bomb = bombs[i];
+          bomb.vy += bomb.gravity * dt;
+          bomb.x += bomb.vx * dt;
+          bomb.y += bomb.vy * dt;
+          bomb.rotation += dt * 3.5 * (bomb.vx >= 0 ? 1 : -1);
+
+          // Check player hit
+          const px = player.x;
+          const py = player.y - player.h * 0.45;
+          const dist = Math.hypot(bomb.x - px, bomb.y - py);
+          if (dist < bomb.radius + 28) {
+            spawnExplosionEffect(bomb.x, bomb.y);
+            AudioEngine.playExplosion();
+            bombs.splice(i, 1);
+            if (player.invuln <= 0) {
+              lives -= 1;
+              player.invuln = 1.4;
+              updateHUD();
+              if (lives <= 0) {
+                triggerGameOver();
+                return;
+              }
+            }
+            continue;
+          }
+
+          // Check ground hit
+          if (bomb.y + bomb.radius >= groundY) {
+            spawnExplosionEffect(bomb.x, groundY - 4);
+            AudioEngine.playExplosion();
+            bombs.splice(i, 1);
+          }
+        }
+
+        // Update particles
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const p = particles[i];
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          p.vy += 420 * dt;
+          p.life -= dt;
+          if (p.life <= 0) particles.splice(i, 1);
+        }
+
+        // Update explosions
+        for (let i = explosions.length - 1; i >= 0; i--) {
+          const e = explosions[i];
+          e.life -= dt;
+          const t = 1 - e.life / e.maxLife;
+          e.radius = 12 + (e.maxRadius - 12) * t;
+          if (e.life <= 0) explosions.splice(i, 1);
+        }
+
+        // Update floating score texts
+        for (let i = floatingTexts.length - 1; i >= 0; i--) {
+          const ft = floatingTexts[i];
+          ft.y -= 55 * dt;
+          ft.life -= dt;
+          if (ft.life <= 0) floatingTexts.splice(i, 1);
+        }
+      }
+
+      /* ============================================================
+         7. RENDERING (EXACT PNGs OR CRISP CARTOON FALLBACKS)
+         ============================================================ */
+      function drawBackground() {
+        const groundY = getGroundY();
+
+        // Clean minimal pastel sky gradient
+        const sky = ctx.createLinearGradient(0, 0, 0, groundY);
+        sky.addColorStop(0, "#cde7ff");
+        sky.addColorStop(0.68, "#e9f5ff");
+        sky.addColorStop(1, "#f7fbff");
+        ctx.fillStyle = sky;
+        ctx.fillRect(0, 0, viewW, groundY);
+
+        // Simple soft cartoon ground strip
+        ctx.fillStyle = "#8bcf6b";
+        ctx.fillRect(0, groundY, viewW, viewH - groundY);
+
+        ctx.fillStyle = "#73b855";
+        ctx.fillRect(0, groundY, viewW, 8);
+
+        ctx.strokeStyle = "#2b3a4a";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(0, groundY);
+        ctx.lineTo(viewW, groundY);
+        ctx.stroke();
+      }
+
+      function drawPlayer() {
+        if (!player) return;
+        const p = player;
+
+        // Blink gently during invulnerability
+        if (p.invuln > 0 && Math.floor(p.invuln * 14) % 2 === 0) {
+          ctx.globalAlpha = 0.45;
+        }
+
+        ctx.save();
+        ctx.translate(p.x, p.y + p.recoil);
+
+        // Ground shadow
+        ctx.fillStyle = "rgba(30, 50, 30, 0.22)";
+        ctx.beginPath();
+        ctx.ellipse(0, 2, p.w * 0.42, 8, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        if (imageReady.player) {
+          // Use user's exact transparent PNG without redesigning it
+          ctx.drawImage(images.player, -p.w / 2, -p.h, p.w, p.h);
+        } else {
+          // Crisp cartoon hunter holding an AK-47 fallback
+          // Legs
+          ctx.fillStyle = "#2b3a4a";
+          ctx.fillRect(-16, -24, 12, 24);
+          ctx.fillRect(4, -24, 12, 24);
+          // Boots
+          ctx.fillStyle = "#5c3d2e";
+          ctx.beginPath();
+          ctx.roundRect(-20, -8, 18, 9, 4);
+          ctx.roundRect(2, -8, 18, 9, 4);
+          ctx.fill();
+          // Torso
+          ctx.fillStyle = "#3498db";
+          ctx.strokeStyle = "#2b3a4a";
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.roundRect(-20, -58, 40, 38, 10);
+          ctx.fill();
+          ctx.stroke();
+          // Head
+          ctx.fillStyle = "#ffdbac";
+          ctx.beginPath();
+          ctx.arc(0, -72, 16, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          // Cap
+          ctx.fillStyle = "#e74c3c";
+          ctx.beginPath();
+          ctx.arc(0, -75, 16, Math.PI, 0);
+          ctx.fill();
+          ctx.stroke();
+          // Eyes
+          ctx.fillStyle = "#2b3a4a";
+          ctx.beginPath();
+          ctx.arc(-5, -71, 2.3, 0, Math.PI * 2);
+          ctx.arc(5, -71, 2.3, 0, Math.PI * 2);
+          ctx.fill();
+          // AK-47 pointing up
+          ctx.fillStyle = "#4a4e54";
+          ctx.beginPath();
+          ctx.roundRect(6, -86, 12, 46, 3);
+          ctx.fill();
+          ctx.stroke();
+          // Wooden grip
+          ctx.fillStyle = "#b5651d";
+          ctx.fillRect(5, -52, 14, 12);
+          ctx.strokeRect(5, -52, 14, 12);
+        }
+
+        // Muzzle flash
+        if (p.muzzleFlash > 0) {
+          const fx = 12 * p.facing;
+          const fy = -p.h * 0.86;
+          ctx.save();
+          ctx.translate(fx, fy);
+          ctx.fillStyle = "#fff3b0";
+          ctx.beginPath();
+          for (let i = 0; i < 8; i++) {
+            const ang = (i * Math.PI) / 4;
+            const r = i % 2 === 0 ? 18 : 8;
+            if (i === 0) ctx.moveTo(Math.cos(ang) * r, Math.sin(ang) * r);
+            else ctx.lineTo(Math.cos(ang) * r, Math.sin(ang) * r);
+          }
+          ctx.closePath();
+          ctx.fill();
+          ctx.fillStyle = "#ff9f1c";
+          ctx.beginPath();
+          ctx.arc(0, 0, 7, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        ctx.restore();
+        ctx.globalAlpha = 1;
+      }
+
+      function drawMosquito(m) {
+        ctx.save();
+        ctx.translate(m.x, m.y);
+        // Flip horizontally based on flight direction
+        ctx.scale(m.dir, 1);
+
+        // Both normal and bomb mosquitoes use the same supplied PNG.
+        const imgKey = "mosquito";
+        if (imageReady[imgKey]) {
+          ctx.drawImage(images[imgKey], -m.w / 2, -m.h / 2, m.w, m.h);
+        } else {
+          // Funny cartoon mosquito fallback
+          const flap = Math.sin(m.wingPhase) * 0.45;
+
+          // Wings
+          ctx.fillStyle = "rgba(255, 255, 255, 0.82)";
+          ctx.strokeStyle = "#2b3a4a";
+          ctx.lineWidth = 2;
+          ctx.save();
+          ctx.rotate(-0.45 + flap);
+          ctx.beginPath();
+          ctx.ellipse(-6, -15, 16, 7, -0.3, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.restore();
+
+          ctx.save();
+          ctx.rotate(0.25 - flap);
+          ctx.beginPath();
+          ctx.ellipse(2, -12, 13, 6, 0.2, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.restore();
+
+          // Body
+          ctx.fillStyle = m.isBomb ? "#4b2e83" : "#4a5568";
+          ctx.strokeStyle = "#2b3a4a";
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.ellipse(-4, 2, 17, 9, -0.08, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+
+          // Stripes
+          ctx.strokeStyle = m.isBomb ? "#ffd166" : "#cbd5e1";
+          ctx.lineWidth = 2;
+          for (let sx = -14; sx <= 2; sx += 6) {
+            ctx.beginPath();
+            ctx.moveTo(sx, -5);
+            ctx.lineTo(sx, 9);
+            ctx.stroke();
+          }
+
+          // Head
+          ctx.fillStyle = m.isBomb ? "#e74c3c" : "#2d3748";
+          ctx.strokeStyle = "#2b3a4a";
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.arc(14, -2, 8.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+
+          // Big goofy eye
+          ctx.fillStyle = "#ffffff";
+          ctx.beginPath();
+          ctx.arc(16, -4, 4.2, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = "#111";
+          ctx.beginPath();
+          ctx.arc(17.5, -4, 2, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Long proboscis needle
+          ctx.strokeStyle = "#2b3a4a";
+          ctx.lineWidth = 2.2;
+          ctx.beginPath();
+          ctx.moveTo(22, 0);
+          ctx.lineTo(32, 4);
+          ctx.stroke();
+
+          // Bomb hanging underneath if bomb mosquito
+          if (m.isBomb && !m.droppedBomb) {
+            ctx.fillStyle = "#1f2933";
+            ctx.strokeStyle = "#ff6b57";
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(-2, 18, 10, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+            ctx.fillStyle = "#ffd166";
+            ctx.fillRect(-5, 6, 6, 4);
+          }
+        }
+        ctx.restore();
+      }
+
+      function drawBullet(b) {
+        if (imageReady.bullet) {
+          ctx.drawImage(images.bullet, b.x - b.w, b.y - b.h / 2, b.w * 2, b.h);
+          return;
+        }
+        // Glowing arcade tracer bullet
+        ctx.save();
+        ctx.fillStyle = "#ff9f1c";
+        ctx.beginPath();
+        ctx.roundRect(b.x - 4, b.y - 11, 8, 22, 4);
+        ctx.fill();
+        ctx.fillStyle = "#fff8c4";
+        ctx.beginPath();
+        ctx.roundRect(b.x - 2, b.y - 9, 4, 14, 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      function drawBomb(bomb) {
+        ctx.save();
+        ctx.translate(bomb.x, bomb.y);
+        ctx.rotate(bomb.rotation);
+        const s = bomb.radius * 2.15;
+
+        if (imageReady.bomb) {
+          ctx.drawImage(images.bomb, -s / 2, -s / 2, s, s);
+        } else {
+          // Cartoon bomb fallback
+          ctx.fillStyle = "#1f2933";
+          ctx.strokeStyle = "#000000";
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.arc(0, 2, bomb.radius, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+
+          // Red hazard stripe
+          ctx.strokeStyle = "#ff6b57";
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(0, 2, bomb.radius - 4, -0.6, 0.9);
+          ctx.stroke();
+
+          // Fuse cap & spark
+          ctx.fillStyle = "#6c757d";
+          ctx.fillRect(-5, -bomb.radius - 2, 10, 6);
+          ctx.fillStyle = "#ffd166";
+          ctx.beginPath();
+          ctx.arc(2, -bomb.radius - 6, 4.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      function drawEffects() {
+        // Explosions / Pop rings
+        for (const e of explosions) {
+          const alpha = Math.max(0, e.life / e.maxLife);
+          ctx.save();
+          ctx.globalAlpha = alpha;
+          if (!e.isRingOnly) {
+            ctx.fillStyle = e.color;
+            ctx.beginPath();
+            ctx.arc(e.x, e.y, e.radius * 0.72, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = "#ffe066";
+            ctx.beginPath();
+            ctx.arc(e.x, e.y, e.radius * 0.42, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.strokeStyle = e.color;
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.arc(e.x, e.y, e.radius, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // Particles
+        for (const p of particles) {
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+          ctx.fillStyle = p.color;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        // Floating "+10" texts
+        ctx.save();
+        ctx.textAlign = "center";
+        ctx.font = "900 24px 'Trebuchet MS', sans-serif";
+        for (const ft of floatingTexts) {
+          const alpha = Math.max(0, ft.life / ft.maxLife);
+          ctx.globalAlpha = alpha;
+          ctx.strokeStyle = "#2b3a4a";
+          ctx.lineWidth = 4;
+          ctx.strokeText(ft.text, ft.x, ft.y);
+          ctx.fillStyle = "#ffe066";
+          ctx.fillText(ft.text, ft.x, ft.y);
+        }
+        ctx.restore();
+      }
+
+      function render() {
+        ctx.save();
+        if (screenShake > 0) {
+          const sx = (Math.random() - 0.5) * screenShake * 1.6;
+          const sy = (Math.random() - 0.5) * screenShake * 1.6;
+          ctx.translate(sx, sy);
+        }
+
+        drawBackground();
+        for (const b of bullets) drawBullet(b);
+        for (const m of mosquitoes) drawMosquito(m);
+        for (const bomb of bombs) drawBomb(bomb);
+        drawPlayer();
+        drawEffects();
+
+        ctx.restore();
+      }
+
+      /* ============================================================
+         8. MAIN ANIMATION LOOP
+         ============================================================ */
+      let lastTimestamp = performance.now();
+
+      function gameLoop(timestamp) {
+        const dt = Math.min(0.05, Math.max(0.001, (timestamp - lastTimestamp) / 1000));
+        lastTimestamp = timestamp;
+
+        if (gameState === "playing") {
+          update(dt);
+        }
+        render();
+        requestAnimationFrame(gameLoop);
+      }
+
+      /* ============================================================
+         9. INPUT HANDLERS (DESKTOP + MOBILE)
+         ============================================================ */
+      window.addEventListener("keydown", (e) => {
+        if (["ArrowLeft", "ArrowRight", "Space", " "].includes(e.key) || e.code === "Space") {
+          e.preventDefault();
+        }
+        AudioEngine.unlock();
+
+        if (e.code === "ArrowLeft" || e.code === "KeyA") keys.left = true;
+        if (e.code === "ArrowRight" || e.code === "KeyD") keys.right = true;
+        if (e.code === "Space") keys.fire = true;
+        if (e.code === "KeyP" || e.code === "Escape") {
+          if (gameState === "playing" || gameState === "paused") togglePause();
+        }
+      });
+
+      window.addEventListener("keyup", (e) => {
+        if (e.code === "ArrowLeft" || e.code === "KeyA") keys.left = false;
+        if (e.code === "ArrowRight" || e.code === "KeyD") keys.right = false;
+        if (e.code === "Space") keys.fire = false;
+      });
+
+      canvas.addEventListener("mousedown", (e) => {
+        if (e.button !== 0 || gameState !== "playing") return;
+        AudioEngine.unlock();
+        mouseFiring = true;
+      });
+      window.addEventListener("mouseup", () => {
+        mouseFiring = false;
+      });
+
+      // Touch button helper
+      function bindTouchButton(el, onDown, onUp) {
+        const start = (e) => {
+          e.preventDefault();
+          AudioEngine.unlock();
+          el.classList.add("pressed");
+          onDown();
+        };
+        const end = (e) => {
+          e.preventDefault();
+          el.classList.remove("pressed");
+          onUp();
+        };
+        el.addEventListener("touchstart", start, { passive: false });
+        el.addEventListener("touchend", end, { passive: false });
+        el.addEventListener("touchcancel", end, { passive: false });
+        el.addEventListener("mousedown", start);
+        el.addEventListener("mouseup", end);
+        el.addEventListener("mouseleave", end);
+      }
+
+      bindTouchButton(btnLeft, () => (keys.left = true), () => (keys.left = false));
+      bindTouchButton(btnRight, () => (keys.right = true), () => (keys.right = false));
+      bindTouchButton(btnFire, () => (keys.fire = true), () => (keys.fire = false));
+
+      // UI buttons
+      playBtn.addEventListener("click", startGame);
+      resumeBtn.addEventListener("click", togglePause);
+      pauseRestartBtn.addEventListener("click", startGame);
+      restartBtn.addEventListener("click", startGame);
+      pauseBtn.addEventListener("click", () => {
+        AudioEngine.unlock();
+        togglePause();
+      });
+      muteBtn.addEventListener("click", () => {
+        AudioEngine.unlock();
+        const isMuted = AudioEngine.toggleMute();
+        muteBtn.textContent = isMuted ? "🔇" : "🔊";
+      });
+
+      /* ============================================================
+         10. BOOTSTRAP
+         ============================================================ */
+      resizeCanvas();
+      player = createPlayer();
+      updateHUD();
+      requestAnimationFrame(gameLoop);
+    })();
+  </script>
+</body>
+</html>
