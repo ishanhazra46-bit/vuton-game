@@ -720,7 +720,7 @@
         /* --- AK-47 Shoot Sound --- */
         playShoot() {
           if (this.muted || !this.ctx) return;
-          if (this.buffers.shoot) {
+          if (this.muted.shoot) {
             this.playBuffer("shoot", 0.36, false);
             return;
           }
